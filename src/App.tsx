@@ -6,15 +6,33 @@
  * assistant, and build it in small, understood steps. Replace this component as
  * you go, and record each decision in CHANGELOG.md.
  */
+import { SearchBar } from './SearchBar/components/SearchBar.tsx';
+import { useState } from 'react';
+import type { Units } from './types/types.ts';
+
+// export interface SavedLocation {
+//     id: string;
+//     name: string;
+//     latitude: number;
+//     longitude: number;
+//     units: Units; // per-location, chosen at search time
+//     weather?: { tempC: number; code: number; fetchedAt: number }; // cached result
+//     status: Status; // per-item fetch lifecycle
+//     error?: string;
+// }
+
 export function App() {
+  const [city, setCity] = useState('');
+  const [tempUnit, setTempUnit] = useState<Units>('metric');
   return (
     <main>
       <h1>Weather Dashboard — start here</h1>
-      <p>
-        Open <code>TASK.md</code> for the requirements, then work through them with your AI
-        assistant as a coach (see <code>CLAUDE.md</code>). Log every decision in{' '}
-        <code>CHANGELOG.md</code>.
-      </p>
+      <SearchBar
+        searchValue={city}
+        setSearchValue={setCity}
+        unitsValue={tempUnit}
+        setUnits={setTempUnit}
+      />
     </main>
   );
 }
