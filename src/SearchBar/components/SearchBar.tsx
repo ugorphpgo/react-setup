@@ -1,9 +1,21 @@
 import type { SearchBarProps } from '../types/types.ts';
 import type { Units } from '../../types/types.ts';
+import type { SubmitEvent } from 'react';
 
-export function SearchBar({ searchValue, setSearchValue, unitsValue, setUnits }: SearchBarProps) {
+export function SearchBar({
+  searchValue,
+  setSearchValue,
+  unitsValue,
+  setUnits,
+  onSearch,
+}: SearchBarProps) {
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmedSearch = searchValue.trim();
+    onSearch(trimmedSearch, unitsValue);
+  }
   return (
-    <form>
+    <form onSubmit={(event) => handleSubmit(event)}>
       <label htmlFor="citySearch">Enter city name</label>
       <input
         id="citySearch"

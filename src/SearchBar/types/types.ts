@@ -5,4 +5,5 @@ export interface SearchBarProps {
   setSearchValue: (value: string) => void;
   unitsValue: Units;
   setUnits: (value: Units) => void;
+  onSearch: (city: string, unit: Units) => void;
 }

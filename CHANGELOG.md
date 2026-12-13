@@ -82,3 +82,60 @@
 - **Decision & justification:** — (no new decision).
 - **Concepts explained:** An `<option>`'s `value` is what the code receives; the text between its tags is what the user sees. Only `<option>` / `<optgroup>` may be children of `<select>`, so a `<label>` goes beside the control and is linked through `htmlFor` / `id`. A label needs visible text.
 - **TODO:** Wrap the controls in a `<form>` with an `onSubmit` handler, add the search callback prop, and prevent the default page reload. Hard-coded `id`s would clash if `SearchBar` were rendered twice — note for later.
+
+## 2026-12-12 — Search callback signature
+
+- **Did:** Decision only — `onSearch` not written yet.
+- **Options considered:** `onSearch: () => void` (`App` reads `city` / `units` from its own state) / `onSearch` with arguments (`SearchBar` passes the values). Criteria: whether `SearchBar` holds anything `App` doesn't; where input is prepared before searching (e.g. `trim`) — in the search component or where the request is made; what a `SearchBar` test asserts after a click.
+- **Decision & justification:** With arguments; `trim` done inside `SearchBar`. «Чтобы отделить логику поиска от логики приложения, чтобы поиск был целиком в компоненте и можно было написать тест для самого SearchBar.» The first reason given («данные мы храним в App») argued for the other option; student rebuilt the reasoning step by step and arrived at this one.
+- **Concepts explained:** `onChange` fires on every keystroke and updates state; `onSearch` fires once, on form submit, and only signals `App` to start the search. Types describe shape and store nothing — the current values live in `useState` inside `App`.
+- **Follow-up decision:** `onSearch` receives both the trimmed city and `units` — «чтобы было понятно, в каком измерении нужна температура города; мы их не меняем, но для результата это важно». The callback returns `void`: results flow back through `App` state, not through the callback's return value.
+- **TODO:** Implement: add `onSearch` to `SearchBarProps`, wrap the controls in `<form onSubmit>`, call `preventDefault()`, trim, call `onSearch`; in `App`, log the received values for now. Decide what happens on an empty city.
+
+## 2026-12-13 — Search form submit wired to `App`
+
+- **Did:** Student wrapped the controls in `<form onSubmit>`; `handleSubmit(event)` calls `preventDefault()`, puts the trimmed city in a new `const trimmedSearch`, and calls `onSearch(trimmedSearch, unitsValue)`. In `App`, `handleSearch(city, units)` logs the values and is passed as `onSearch={handleSearch}`. `pnpm build` and `pnpm test` pass.
+- **Options considered:** — (implements the logged "search callback signature" decision).
+- **Decision & justification:** — (no new decision). Student first tried `.trim()` in `onChange`, then worked out themself that it runs on every keystroke and deletes the space being typed (`New York` becomes impossible), so trimming belongs at submit time.
+- **Concepts explained:** A native `<form>` submits on a button click or Enter, and by default reloads the page, which wipes React state. React calls the function placed in `onSubmit` and passes it an event; `event.preventDefault()` cancels the reload. Pass a function vs call it. Strings are immutable: `trim()` returns a new string, so a discarded result does nothing, and reassigning a prop only rebinds a local name. Use a new `const` instead. Student explained back: «отправка формы вызывает handleSubmit; метод нужен, чтобы прекратить базовое действие — перезагрузку, при которой сбрасываются компоненты» (the "handleSubmit calls onSubmit" direction was corrected).
+- **TODO:** `pnpm format` fails on 3 files — run `pnpm format:fix`. Lint warning `consistent-function-scoping` on `handleSearch` (captures nothing from `App` yet). Parameters of `handleSearch` are named `onSearch` / `onUnit` — rename to value names. Behaviour for an empty city still undecided. `SavedLocation` still commented out in `App.tsx`.
+
+## 2026-12-13 — Why event handlers live inside `App` (scope)
+
+- **Did:** No code — concept step before Feature 3.
+- **Options considered:** — (the lint warning `consistent-function-scoping` on `handleSearch` raised the question).
+- **Decision & justification:** — (no design decision). Student mapped the scope example to the app: «kitchen — это функция App, fridge — это setCity (сеттеры), cookInside — это handleSearch»; the warning appears «потому что мы никак не работаем внутри функции с setCity» — it disappears once `handleSearch` uses a setter.
+- **Concepts explained:** A request takes time; its result is written into state and the component renders whatever state holds (`idle → loading → success/error`). "What" goes into state (data from the resolved promise) vs "how" (by calling the setter from `useState`). Scope: a `const` declared inside a function is visible only there and in nested functions, so a handler that calls `App`'s setters must be declared inside `App`. Shadowing vs hoisting; `onSearch` in JSX is a prop key, not a variable of `App`; `on…` names signal callbacks, not values. Task requires weather requests to run through `useEffect` (F6).
+- **TODO:** Rename `handleSearch` parameters; `pnpm format:fix`; commit. Student to describe in their own words the path from "pressed Search" to "saw the temperature" before F3 decisions. Reading: react.dev _Synchronizing with Effects_ (incl. _Fetching data_).
+
+## 2026-12-13 — Lint warning on `handleSearch` (`consistent-function-scoping`)
+
+- **Did:** Student renamed `handleSearch` parameters to value names (`searchValue`, `unitValue`), grouped hooks before the handler, ran `pnpm format:fix`. `pnpm build` and `pnpm format` pass; `pnpm lint` passes with one warning.
+- **Options considered:** move `handleSearch` outside `App` now and back in F3 / keep it inside until F3, where it will call a setter and the warning disappears. Criteria: whether every commit must be fully lint-clean; extra back-and-forth edits; what a reviewer sees in the commit history.
+- **Decision & justification:** Keep it inside `App` until F3. Declined by student — chose this option but gave no reason yet. Justification still owed.
+- **Concepts explained:** A lint warning does not block the commit, unlike an error.
+- **TODO:** Warning must be gone once F3 wires a setter into `handleSearch`.
+
+## 2026-12-13 — Feature 3 model: search flow, when units apply, empty-city check
+
+- **Did:** No code — student described the path from Search to temperature: geocoding request (city name → coordinates) → forecast request (coordinates + units → weather); request lifecycle `idle → loading → success/error`; the effect must be triggered by submitting the search, not by typing (`city` changes on every keystroke).
+- **Options considered:** (a) When units apply — immediately on selector change / only on Search. Reading: `docs/TASK.md` Feature 2 («the chosen units apply to this search») and the `SavedLocation.units` comment («chosen at search time»). (b) Where to reject an empty city — `required` attribute on `<input>` / check in `SearchBar`'s submit handler / check in `App`'s `handleSearch`. Criteria: whitespace-only input; which component renders the message and how much must be passed between components; consistency with the earlier "search logic lives in `SearchBar`" decision. Reading: MDN — `required`.
+- **Decision & justification:** (a) Units apply only on Search — «по факту это поиск, а не отдельная кнопка отображения». The state that triggers the effect holds the submitted city + units. (b) Check in `SearchBar`'s submit handler, right after `trim` — «так можем после трима проверить сразу, и наружу такой запрос не пойдёт». Geocoding returns a list: take the most populated result (justification still owed).
+- **Concepts explained:** An effect runs after render, on mount and whenever a dependency changes; cleanup runs before each re-run and on unmount — this is how a stale response (search «Minsk», then «Paris») gets ignored. An effect can't listen to clicks, only to changes in state/props, so submit must change some state. The response exists only while the effect's code runs — to show temperature or an error it must be stored in state (status + weather data + error text). Dependencies are compared with `Object.is`: equal strings don't re-run an effect, a new object does. `Status` is fixed by the task's `SavedLocation` shape.
+- **TODO:** Decide how "city not found" is reported without changing `Status`. Decide the shape of the submitted-search state (affects whether repeating the same search refetches). `SearchBar` needs to show the validation message itself.
+
+## 2026-12-13 — Reporting "city not found"
+
+- **Did:** Decision only.
+- **Options considered:** A — `status: 'error'` + human-readable message in state / B — `status: 'success'` with no data, UI shows "nothing found". Criteria: did the request succeed from the user's point of view; what code rendering a `success` result can rely on; F3's "clear, human-readable error message". `Status` can't gain a new value (fixed by `SavedLocation`). Reading: react.dev (ru) — _Условный рендеринг_.
+- **Decision & justification:** A — «логичнее обрабатывать как ошибку, потому что результата нет».
+- **Concepts explained:** Errors are shown through state + conditional rendering (`{message && <p role="alert">…</p>}`), not `alert()`; `role="alert"` is announced by screen readers and is queryable in tests. An empty city is a separate case — caught in `SearchBar` before any request.
+- **TODO:** Shape of the submitted-search state; justification for picking the most populated geocoding result.
+
+## 2026-12-13 — Submitted-search state and repeat searches
+
+- **Did:** Decision only.
+- **Options considered:** one object `{ city, units }` (a new object on every Search → the effect re-runs even for an identical search) / two separate primitive values (an identical search changes nothing → no re-run). Criteria: freshness vs duplicate requests (F6 «no duplicate requests»); how many dependencies the effect has and how readable/testable that is. Reading: react.dev (ru) — _Эффекты для синхронизации → Шаг 2: Укажите зависимости_.
+- **Decision & justification:** Two separate values; the effect depends on the submitted city + units. A repeated identical search is a duplicate and does not refetch — «человек не должен сидеть на сайте и долго ждать обновления температуры без перезагрузки; повторный запрос — это дубль». Most populated geocoding result — «люди будут искать самый населённый город с таким названием, и для такого простого проекта этого хватит» (closes the earlier TODO).
+- **Concepts explained:** `city` (draft, changes per keystroke) vs submitted search (changes only on Search) — the effect watches only the latter. `Object.is`: equal strings → no change; a new object → change. Before the first search nothing is submitted — the effect must skip that case.
+- **TODO:** Next decisions inside F3: shape of the search-result state (status / weather / error), where the fetch code lives, how cleanup ignores or aborts a stale response.

@@ -24,6 +24,9 @@ import type { Units } from './types/types.ts';
 export function App() {
   const [city, setCity] = useState('');
   const [tempUnit, setTempUnit] = useState<Units>('metric');
+  const handleSearch = (city: string, units: Units): void => {
+    console.log(city, units);
+  };
   return (
     <main>
       <h1>Weather Dashboard — start here</h1>
@@ -32,6 +35,7 @@ export function App() {
         setSearchValue={setCity}
         unitsValue={tempUnit}
         setUnits={setTempUnit}
+        onSearch={handleSearch}
       />
     </main>
   );
