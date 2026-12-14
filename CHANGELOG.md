@@ -139,3 +139,20 @@
 - **Decision & justification:** Two separate values; the effect depends on the submitted city + units. A repeated identical search is a duplicate and does not refetch — «человек не должен сидеть на сайте и долго ждать обновления температуры без перезагрузки; повторный запрос — это дубль». Most populated geocoding result — «люди будут искать самый населённый город с таким названием, и для такого простого проекта этого хватит» (closes the earlier TODO).
 - **Concepts explained:** `city` (draft, changes per keystroke) vs submitted search (changes only on Search) — the effect watches only the latter. `Object.is`: equal strings → no change; a new object → change. Before the first search nothing is submitted — the effect must skip that case.
 - **TODO:** Next decisions inside F3: shape of the search-result state (status / weather / error), where the fetch code lives, how cleanup ignores or aborts a stale response.
+
+## 2026-12-14 — Plan before the deadline; hosting
+
+- **Did:** Committed and pushed the F3 decision log. Re-planned the remaining ~2 hours before the deadline: deploy first (−20 if missing), then `SearchBar` tests and/or Error Boundary, then a PR with the live link; F3–F6 move to after the deadline. Course staff announced in chat that the coverage penalty is dropped, while F8 still gives 20 points; upstream commit `0e5555b` makes coverage count untested files (current statements: 41.66%).
+- **Options considered:** GitHub Pages / Netlify / Vercel. Criteria: account needed, `base` change in `vite.config.ts`, how the site updates after a push, prior experience.
+- **Decision & justification:** GitHub Pages — «легко разместить, и я делал раньше на курсе именно так» (reason given later on 2026-12-14).
+- **Concepts explained:** —
+- **TODO:** Pick the Pages publishing method; set `base`; add the live link to the PR description.
+
+## 2026-12-14 — GitHub Pages publishing method
+
+- **Did:** Student added `base: '/react-setup/'` to `defineConfig` in `vite.config.ts`, installed `gh-pages`, wrote the script `"deploy": "pnpm build && gh-pages -d dist"` and ran `pnpm run deploy`. Pages serves the `gh-pages` branch; live at https://ugorphpgo.github.io/react-setup/ (page and JS bundle return 200).
+- **Options considered:** A — the `gh-pages` package (build locally, push `dist` to a `gh-pages` branch, Pages serves that branch) / B — a GitHub Actions workflow (build and deploy on GitHub after each push). Criteria: setup time before the deadline; manual vs automatic updates; which branch deploys (the `github-pages` environment allows only `main` by default, the student is on a feature branch). Reading: Vite docs — _Deploying a Static Site → GitHub Pages_.
+- **Decision & justification:** A (`gh-pages` package) — «способ A понятен и прост» (reason given after the deploy).
+- **Concepts explained:** The site is served from the `/react-setup/` subfolder, so without `base` the built HTML asks for `/assets/...` in the root and gets 404 (blank page). `pnpm deploy` is a built-in pnpm command, so a custom script has to be run as `pnpm run deploy`.
+- **Explain-back:** Asked what breaks without `base`, the student answered «без base не понимал бы, где брать то, что деплоить». Partly off: which folder gets published is set by `-d dist`. `base` only changes the asset paths written into the built `index.html` (`/react-setup/assets/...` instead of `/assets/...`).
+- **TODO:** Commit and push the deploy setup; put the live link in the PR description.
