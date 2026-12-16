@@ -156,3 +156,35 @@
 - **Concepts explained:** The site is served from the `/react-setup/` subfolder, so without `base` the built HTML asks for `/assets/...` in the root and gets 404 (blank page). `pnpm deploy` is a built-in pnpm command, so a custom script has to be run as `pnpm run deploy`.
 - **Explain-back:** Asked what breaks without `base`, the student answered «без base не понимал бы, где брать то, что деплоить». Partly off: which folder gets published is set by `-d dist`. `base` only changes the asset paths written into the built `index.html` (`/react-setup/assets/...` instead of `/assets/...`).
 - **TODO:** Commit and push the deploy setup; put the live link in the PR description.
+
+## 2026-12-15 — Submitted-search state: wiring `handleSearch`
+
+- **Did:** In progress. Student renamed `handleSearch`'s parameters (`search`, `units`) so they no longer shadow the `city` state, and started adding two state values for the submitted search.
+- **Options considered:** Initial value for the submitted city: `null` / empty string. Criteria: the type TypeScript infers from the initial value; how the effect detects "nothing submitted yet". `SavedLocation`: delete until F4 / move to `src/types/types.ts` (commented-out code isn't allowed in the PR).
+- **Decision & justification:** Empty string — «предпочтительнее, потому что это строка». The effect skips the fetch when the submitted city's length is 0. Keep `SavedLocation` — «понадобится для фичи savedLocations». `handleSearch` only writes the submitted values; the fetch lives in the effect — «если отправленное состояние остаётся таким же, повторного запроса не будет: нет изменения — нет сайд-эффекта».
+- **Concepts explained:** `useState(null)` makes TypeScript infer the type `null`, so setting a string later is a type error. `''` can only mean "nothing submitted", because `SearchBar` blocks an empty city before submit. An empty string is falsy, so `!value` works too. Flow: click → `handleSearch` sets the submitted state → re-render → the effect sees changed dependencies → fetch → result into state → render. An event handler's return value is never read, because React calls the handler, so a result has to go into state.
+- **TODO:** Fix the initial value and names (`sended`/`seted` → proper English, camelCase setters); call both setters in `handleSearch`; move `SavedLocation` to `src/types/types.ts`; then add an effect stub and predict when it runs.
+
+## 2026-12-16 — Effect stub for the submitted search
+
+- **Did:** `handleSearch` now calls `setSentCity` and `setSentTempUnit` (no more `console.log`). Added a `useEffect` that returns early while `sentCity` is empty and otherwise logs the submitted city and units, with `[sentCity, sentTempUnit]` as dependencies. `SavedLocation` moved, uncommented, to `src/types/types.ts`; the inline comments there were removed after a lint warning. `sentTempUnit` renamed from `SentTempUnit` (capitalised names read as components or types).
+- **Options considered:** — (implements the decisions logged on 2026-12-13 and 2026-12-15).
+- **Decision & justification:** — (no new decision). The student predicted when the effect fires before running it, all six cases correctly: no log on first load (the city is empty); log on the first Search; no log on an identical repeat Search («sentCity и unit не поменяются»); no log when the units are switched without Search; log after Search with new units; no log for `Minsk ` with a trailing space, because the trim in `SearchBar` makes the submitted value identical.
+- **Concepts explained:** Unused state is a TypeScript and lint **error** (TS6133, `no-unused-vars`), not a warning, so it blocks the build and commits until something reads it. `useEffect(fn, deps)` re-runs only when a dependency changes by `Object.is`.
+- **TODO:** Check the predictions in `pnpm dev`; run `pnpm format:fix`; commit. Next decision: the shape of the search-result state (status / weather / error message), then where the fetch code lives and how the cleanup ignores or aborts a stale response.
+
+## 2026-12-16 — Shape of the search-result state
+
+- **Did:** Decision only.
+- **Options considered:** A — several separate `useState` values (status, weather, error message) / B — one `useState` holding an object with all of them. Criteria: can the UI end up in an impossible state (e.g. loading and error at once, or an old forecast shown next to a new error); how many setters each transition (start, success, error) needs; how close it is to `SavedLocation`, where `status`, `weather` and `error` already live together. Reading: react.dev (ru) — _Выбор структуры состояния_ (group related state, avoid contradictions).
+- **Decision & justification:** B — «чтобы в одном месте контролировать и удобно работать с состоянием, потому что по факту это единое целое; несколько отдельных труднее регулировать и менять синхронно».
+- **Concepts explained:** With separate values every transition must remember to update all of them, and forgetting one (e.g. not clearing the old weather on error) leaves a contradictory UI. One object is replaced whole in a single `set…` call per transition. That doesn't make contradictions impossible by itself: the object's shape and the code that builds it still decide that.
+- **TODO:** Define the result type (fields, which are optional) and its initial "nothing searched yet" value.
+
+## 2026-12-16 — `SearchResult` type
+
+- **Did:** Added `SearchResult` to `src/types/types.ts`: `status` and `units` are required; `name`, `latitude`, `longitude`, `weather` and `error` are optional. The first draft (`searchResult`) copied `SavedLocation` and added `id` and `saved: boolean`. After review the student renamed it to PascalCase, made the location fields optional, and removed `id` and `saved`.
+- **Options considered:** Which fields are required: try writing the "nothing searched yet" value; in `idle`, `loading` and "city not found" there is no name or coordinates. Whether a search result needs `id` (it identifies items in a list, and there is only one current result). Whether to store `saved` (it can be derived from the saved list; storing it twice means two sources of truth). Reading: react.dev (ru) — _Выбор структуры состояния_ (avoid duplication).
+- **Decision & justification:** Location fields optional, so every status can be expressed. No `id` — «id не нужно для сохраненного результата» (the student clarified they meant the search result: there is only one, so there is nothing to tell apart). No `saved` — «чтобы этот список был только в saved списке, чтобы не было дублирования состояний».
+- **Concepts explained:** Type names are PascalCase. Required fields must have a value in every state, including the initial one. Derived data shouldn't be stored separately. `SearchResult` and `SavedLocation` repeat some fields; TS can build one type from another if that becomes a problem.
+- **TODO:** Add `useState<SearchResult>` with an initial "nothing searched" value and use it right away in a results area (closes F2's "results area"); decide whether that area is its own component.
