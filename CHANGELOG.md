@@ -188,3 +188,27 @@
 - **Decision & justification:** Location fields optional, so every status can be expressed. No `id` — «id не нужно для сохраненного результата» (the student clarified they meant the search result: there is only one, so there is nothing to tell apart). No `saved` — «чтобы этот список был только в saved списке, чтобы не было дублирования состояний».
 - **Concepts explained:** Type names are PascalCase. Required fields must have a value in every state, including the initial one. Derived data shouldn't be stored separately. `SearchResult` and `SavedLocation` repeat some fields; TS can build one type from another if that becomes a problem.
 - **TODO:** Add `useState<SearchResult>` with an initial "nothing searched" value and use it right away in a results area (closes F2's "results area"); decide whether that area is its own component.
+
+## 2026-12-16 — Where the results area lives
+
+- **Did:** Decision only.
+- **Options considered:** A — markup directly in `App` under `SearchBar` / B — a separate component that receives `result` through props and picks what to show by `status`. Criteria: how much markup is coming (loading, error, temperature, the F4 "save" button); how easy it is to test "status error → error text shown" apart from the effect and fetching (F8); the decomposition example in `docs/TASK.md` (technical requirement 3). Reading: react.dev (ru) — _Ваш первый компонент_, _Передача пропсов компоненту_.
+- **Decision & justification:** B — «если у SearchBar отдельный компонент, то и у результата тоже».
+- **Concepts explained:** —
+- **TODO:** `useState<SearchResult>` in `App` with the "nothing searched" value; the results component shows a hint for `idle`.
+
+## 2026-12-17 — Where the fetch code lives; stale-response cleanup
+
+- **Did:** Decisions only. The student is short on time (the next task's deadline is close) and asked to take the shortest path to a working weather fetch.
+- **Options considered:** Fetch code: A — inline in `App`'s effect / B — a separate function in its own module, called by the effect. Criteria: how big `App` gets; how tests mock the network (F8); reuse for the per-item refetch (F4). Cleanup: A — an `ignore` flag set in cleanup (the response is dropped) / B — `AbortController` (the request itself is cancelled). Criteria: whether the real download is cancelled or only the state write; that an aborted fetch rejects with `AbortError`, which must not be shown to the user. Reading: `docs/hooks.md` → _Basic Hooks_ (`useEffect`); react.dev (ru) — _Синхронизация с эффектами → Получение данных_.
+- **Decision & justification:** Fetch code inline in the effect — «проект не разрастётся». Cleanup: `AbortController` — Declined by student: chose it but gave no reason. Justification still owed.
+- **Concepts explained:** Open-Meteo geocoding returns no `results` field at all when a city isn't found; the forecast defaults to Celsius, and `temperature_unit=fahrenheit` switches it.
+- **TODO:** Write `WeatherCard` (based on `SearchBar`'s structure); write the effect: loading → geocoding (most populated result) → forecast → success / error; abort in cleanup; ignore `AbortError`.
+
+## 2026-12-17 — Where `loading` is set (lint `set-state-in-effect`)
+
+- **Did:** `WeatherCard` added (`WeatherCardProps { cardInfo: SearchResult }`; a `section` with one block per status: hint, "Loading…", error with `role="alert"`, name + temperature with °C/°F from `units`), rendered under `SearchBar`. First pass of the geocoding effect: `AbortController`, `signal`, `response.ok` check, `AbortError` ignored in `catch`, `controller.abort()` in cleanup, city wrapped in `encodeURIComponent`. Oxlint then flagged `setSearchResult({ status: 'loading' })` called directly in the effect body.
+- **Options considered:** A — set `loading` in `handleSearch` (the event), plus a check that skips an identical search, otherwise the card would stay on "Loading…" because the effect doesn't re-run / B — set `loading` as the first line inside the async function the effect starts. Criteria: what happens on an identical repeat search; where a reader looks for "where does loading come from"; B keeps the behaviour and only moves the call out of the effect body. Reading: react.dev (ru) — _Возможно, вам не нужен эффект_.
+- **Decision & justification:** B — «короткое, элегантное и простое решение».
+- **Concepts explained:** JSX `return` needs one parent element; `{…}` expressions only live inside JSX and aren't separated by `;`. React can't render an object (`weather`), only a field of it, and `?.` reads a field of an optional object. Ternary in JSX for °C/°F. `fetch` doesn't reject on 404/500, so `response.ok` is checked by hand. An API response needs its own interface (geocoding: `results?` array of cities), separate from the app's state type. An "extra dependency" warning means the effect lists a value it doesn't read.
+- **TODO:** Move the city and response interfaces to `types.ts`; "City not found" when `results` is missing or empty; pick the most populated city; use `sentTempUnit` instead of `'metric'`; then the forecast request and `success`.

@@ -8,20 +8,53 @@
  */
 import { SearchBar } from './SearchBar/components/SearchBar.tsx';
 import { useState, useEffect } from 'react';
-import type { Units } from './types/types.ts';
+import type { SearchResult, Units, SearchResponse } from './types/types.ts';
+import { WeatherCard } from './WeatherCard/components/WeatherCard.tsx';
 
 export function App() {
   const [city, setCity] = useState('');
   const [sentCity, setSentCity] = useState('');
   const [tempUnit, setTempUnit] = useState<Units>('metric');
   const [sentTempUnit, setSentTempUnit] = useState<Units>('metric');
+  const [searchResult, setSearchResult] = useState<SearchResult>({
+    status: 'idle',
+    units: 'metric',
+  });
   const handleSearch = (search: string, units: Units): void => {
     setSentCity(search);
     setSentTempUnit(units);
   };
+
   useEffect(() => {
     if (sentCity.length === 0) return;
-    console.log(sentCity, sentTempUnit);
+    const controller = new AbortController();
+
+    async function loadCity() {
+      setSearchResult({ status: 'loading', units: 'metric' });
+      try {
+        const response = await fetch(
+          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(sentCity)}&count=10`,
+          { signal: controller.signal },
+        );
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const data: SearchResponse = await response.json();
+        if (!data.results || data.results?.length === 0) {
+          setSearchResult({ status: 'error', units: 'metric', error: 'City not found' });
+          return;
+        }
+        setSearchResult({ status: 'success', units: 'metric' });
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+        setSearchResult({ status: 'error', error: 'Could not load the city', units: 'metric' });
+      }
+    }
+    loadCity();
+
+    return () => controller.abort();
   }, [sentCity, sentTempUnit]);
   return (
     <main>
@@ -33,6 +66,7 @@ export function App() {
         setUnits={setTempUnit}
         onSearch={handleSearch}
       />
+      <WeatherCard cardInfo={searchResult} />
     </main>
   );
 }

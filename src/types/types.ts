@@ -19,3 +19,20 @@ export interface SearchResult {
   status: Status;
   error?: string;
 }
+
+export interface SearchResponse {
+  results?: City[];
+}
+
+export interface City {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  feature_code: string;
+  country_code: string;
+  admin1_id: number;
+  population?: number;
+  country_id: number;
+  country: string;
+}
