@@ -36,3 +36,10 @@ export interface City {
   country_id: number;
   country: string;
 }
+
+export interface ForecastResponse {
+  current: {
+    temperature_2m: number;
+    weather_code: number;
+  };
+}
